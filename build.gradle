@@ -1,0 +1,62 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = 'rebirth'
+version = '0.2.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+def ghidraInstallDir = System.env.GHIDRA_INSTALL_DIR ?: project.findProperty("GHIDRA_INSTALL_DIR")
+
+if (ghidraInstallDir && file(ghidraInstallDir).exists() && file("${ghidraInstallDir}/support/configureExtension.gradle").exists()) {
+    apply from: "${file(ghidraInstallDir).canonicalPath}/support/configureExtension.gradle"
+} else {
+    dependencies {
+        compileOnly 'io.joern:ghidra:11.1.2_PUBLIC_20240709-1'
+        testImplementation 'io.joern:ghidra:11.1.2_PUBLIC_20240709-1'
+        testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}
+
+task buildExtensionZip(type: Zip) {
+    archiveBaseName = "rebirth"
+    archiveVersion = project.version
+    archiveClassifier = "Ghidra"
+    destinationDirectory = file("$buildDir/dist")
+    
+    into("rebirth") {
+        from("extension.properties")
+        from("Module.manifest")
+        from("LICENSE")
+        from("README.md")
+        
+        into("lib") {
+            from jar
+        }
+        into("ghidra_scripts") {
+            from("ghidra_scripts")
+        }
+        into("docs") {
+            from("docs")
+        }
+    }
+}
+
+assemble.dependsOn buildExtensionZip

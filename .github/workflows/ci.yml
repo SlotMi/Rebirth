@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: 'gradle'
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Grant Execute Permission for Gradlew
+      run: chmod +x gradlew
+
+    - name: Build Extension and Run Tests
+      run: ./gradlew build buildExtensionZip --info
+
+    - name: Build Test Corpus (CMake + GCC)
+      run: |
+        mkdir -p test_corpus/build
+        cd test_corpus/build
+        cmake ..
+        make -j$(nproc)
+
+    - name: Run Benchmark Evaluation
+      run: |
+        python3 ghidra_scripts/RebirthBenchmark.py
+
+    - name: Upload Extension Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: rebirth-ghidra-extension
+        path: build/dist/*.zip

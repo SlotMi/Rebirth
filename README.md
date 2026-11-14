@@ -1,320 +1,158 @@
-<div align="center">
+# Rebirth
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B0E14,50:0F2744,100:1a3a6b&height=200&section=header&text=BLS%20Algeria%20AutoBot&fontSize=42&fontColor=6AA9FF&animation=fadeIn&fontAlignY=38&desc=Automated%20Appointment%20Booking%20Engine&descAlignY=58&descSize=18&descColor=A0C4FF"/>
+> Exhume C++ classes from stripped binaries
 
-<br/>
-
-<img src="https://readme-typing-svg.demolab.com/?font=JetBrains+Mono&size=20&pause=1000&color=6AA9FF&center=true&vCenter=true&width=720&lines=BLS+Algeria+%E2%80%94+Visa+Appointment+AutoBot;Algiers+%7C+Oran+%7C+Constantine+Centers;Real-Time+Telegram+%26+WhatsApp+Alerts;Compliant+Selfie+Verification+Engine;Python+%2B+Playwright+Automation+Core" alt="Typing SVG"/>
-
-<br/><br/>
-
-<img src="https://img.shields.io/badge/STATUS-ACTIVE-7FD8B5?style=for-the-badge&labelColor=0F2744"/>
-<img src="https://img.shields.io/badge/TARGET-BLS%20ALGERIA-3F7FE0?style=for-the-badge&labelColor=0F2744"/>
-<img src="https://img.shields.io/badge/PLATFORM-WINDOWS-0078D6?style=for-the-badge&logo=windows&logoColor=white&labelColor=0F2744"/>
-<img src="https://img.shields.io/badge/BUILT%20WITH-PYTHON%20%2B%20PLAYWRIGHT-6AA9FF?style=for-the-badge&logo=python&logoColor=white&labelColor=0F2744"/>
-
-<br/><br/>
-
-<img src="https://img.shields.io/badge/RUNTIME-Python%203.10+-3776AB?style=for-the-badge&logo=python&logoColor=white&labelColor=0F2744"/>
-<img src="https://img.shields.io/badge/AUTOMATION-Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white&labelColor=0F2744"/>
-<img src="https://img.shields.io/badge/ALERTS-Telegram%20%26%20WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white&labelColor=0F2744"/>
-<img src="https://img.shields.io/badge/LICENSE-Private-FF6B6B?style=for-the-badge&labelColor=0F2744"/>
-
-</div>
+Rebirth is an open-source Ghidra extension that recovers C++ classes, inheritance hierarchies, virtual method tables, and struct layouts from stripped x86-64 binaries.
 
 ---
 
-<div align="center">
+## Why This Exists
 
-## 🧭 What is BLS Algeria AutoBot?
+When C++ binaries are compiled in release mode with symbols stripped, the decompiler output becomes challenging to read. Member functions revert to generic names like `FUN_140001020(longlong param_1)`, and member variables appear as raw pointer offsets like `*(int *)(param_1 + 0x18)`.
 
-</div>
-
-**BLS Algeria AutoBot** is a precision-engineered appointment automation system designed to monitor the official **BLS Spain Algeria** visa appointment portal around the clock — detecting newly released slots the moment they appear and securing bookings automatically.
-
-It handles the full lifecycle from authentication, center & visa category selection, real-time slot polling, compliant selfie identity verification (via live webcam), through to final booking confirmation — all with **human-in-the-loop approval gates** at every critical step.
-
-> 📡 The instant an appointment slot opens, you receive a real-time alert on **Telegram and WhatsApp** — no more manual refreshing, no more missed windows.
+Compilers retain Runtime Type Information (RTTI) and virtual method tables to support `dynamic_cast`, `typeid`, and virtual dispatch. Rebirth traverses these binary structures to reconstruct classes, base relationships, and struct layouts, automatically updating Ghidra's DataTypeManager and SymbolTable so the decompiler emits readable `this->field` syntax.
 
 ---
 
-<br/>
+## Decompiler Comparison
 
-## ⚡ Core Features
-
-<div align="center">
-
-| | Feature | Description |
-|:---:|---|---|
-| 🟢 | **Auto Booking Engine** | Monitors BLS Algeria portal 24/7 and locks open slots within seconds of release. |
-| 🏙️ | **Multi-Center Support** | Full support for all VAC locations — **Algiers, Oran, Constantine**, and more. |
-| 🗂️ | **All Visa Categories** | Tourist, Business, Family Reunification, Study, and all other BLS Algeria visa types. |
-| 🔐 | **Session Persistence** | Encrypted browser session caching — avoids redundant logins and re-authentication. |
-| 🤳 | **Compliant Selfie Flow** | Real webcam integration with **live human approval gate** before every capture submission. |
-| 🔁 | **Resilient Slot Polling** | Jittered interval polling with exponential backoff — zero portal flooding or IP bans. |
-| 🔔 | **Real-Time Notifications** | Instant Telegram & WhatsApp alerts on slot detection, booking confirmation, or errors. |
-| 🧱 | **State Machine Core** | Deterministic booking lifecycle with illegal transition prevention and error recovery. |
-| 📸 | **Audit Trail & Receipts** | Auto-screenshots of every confirmation page with structured log entries in `reports/`. |
-| ⚙️ | **Zero-Hardcode Config** | All credentials, centers, and preferences live in a local `.env` — never in code. |
-
-</div>
-
-<br/>
-
----
-
-## 🗺️ How It Works
-
-```mermaid
-flowchart LR
-    A([🚀 Launch Bot]) --> B[Load Config & Session]
-    B --> C{Session Valid?}
-    C -->|Yes| E
-    C -->|No| D[Login + OTP Entry]
-    D --> E[Select Center & Category]
-    E --> F[🔄 Slot Polling Loop]
-    F -->|No slot| F
-    F -->|Slot found!| G[Lock Slot]
-    G --> H[🤳 Selfie Verification]
-    H --> I{User Approves?}
-    I -->|No / Retake| H
-    I -->|Yes| J[Submit to Portal]
-    J --> K{Confirmed?}
-    K -->|Yes| L([✅ Booking Complete])
-    K -->|Error| M[Retry / Backoff]
-    M --> F
-    L --> N((📨 Telegram Alert))
-    L --> O((📱 WhatsApp Alert))
-    L --> P[(📄 Receipt Saved)]
+### Before Analysis (Default Ghidra Decompiler)
+```c
+undefined8 FUN_1400015a0(longlong param_1, int param_2) {
+    int iVar1;
+    undefined4 *puVar2;
+    
+    iVar1 = (*(code **)(*(longlong *)param_1 + 0x10))(param_1);
+    puVar2 = (undefined4 *)(param_1 + 0x18);
+    *puVar2 = (float)iVar1 * *(float *)(param_1 + 0x20);
+    return 0;
+}
 ```
 
-<br/>
-
-```mermaid
-stateDiagram-v2
-    [*] --> UNAUTHENTICATED
-    UNAUTHENTICATED --> AUTHENTICATED : Login + OTP verified
-    AUTHENTICATED --> CENTER_SELECTED : Center & category set
-    CENTER_SELECTED --> MONITORING_SLOTS : Polling started
-    MONITORING_SLOTS --> SLOT_LOCKED : Open slot detected
-    SLOT_LOCKED --> AWAITING_VERIFICATION : Selfie stage entered
-    AWAITING_VERIFICATION --> PENDING_CONFIRMATION : Selfie approved & submitted
-    AWAITING_VERIFICATION --> SLOT_LOCKED : Retake requested
-    PENDING_CONFIRMATION --> COMPLETED : User confirms & booking sent
-    COMPLETED --> [*]
-    MONITORING_SLOTS --> ABORTED : User cancels
-    PENDING_CONFIRMATION --> ABORTED : User cancels at review
+### After Rebirth Analysis
+```c
+undefined8 Sample::Derived::computeExtra(Sample::Derived *this, int param_2) {
+    int iVar1;
+    
+    iVar1 = (this->vptr_Derived)->calculate((Sample::Base *)this);
+    this->field_0x0018 = (float)iVar1 * this->m_ratio;
+    return 0;
+}
 ```
-
-<br/>
 
 ---
 
-## 🏗️ Project Architecture
+## Key Features
 
-```
-BLS-Algeria-AutoBot/
-│
-├── 📄 AGENTS.md                    ← Agent rules, compliance & debugging protocol
-├── 📄 README.md                    ← This file
-├── 📄 PROJECT_STATUS.md            ← Live development status & health metrics
-├── 📄 CHANGELOG.md                 ← Full version history
-├── 📄 TASKS.md                     ← Phased roadmap & task tracking
-├── 📄 requirements.txt             ← Python dependency manifest
-│
-├── 📁 src/                         ← Core automation engine
-│   ├── main.py                     ← Entry point — wires all services
-│   ├── config/
-│   │   └── settings.py             ← Pydantic-validated .env loader
-│   ├── core/
-│   │   ├── browser.py              ← Playwright context factory + session + camera
-│   │   └── state_machine.py        ← BookingState enum + transition guard
-│   └── services/
-│       ├── auth_service.py         ← Login, session check, OTP (user-entered only)
-│       ├── booking_service.py      ← Slot polling (jitter) + race-condition guard
-│       ├── verification_service.py ← Real webcam capture, human approval gate
-│       └── audit_service.py        ← Confirmation extraction + receipt screenshot
-│
-├── 📁 workflows/                   ← Step-by-step portal interaction maps
-├── 📁 architecture/                ← System diagrams and blueprints
-├── 📁 config/                      ← Environment templates
-├── 📁 planning/                    ← Issue registry and roadmaps
-├── 📁 testing/                     ← Test suites
-├── 📁 logs/                        ← Runtime logs (git-ignored)
-└── 📁 reports/                     ← Booking receipts & screenshots (git-ignored)
-```
-
-<br/>
+- **Automated Vtable Discovery:** Scans initialized read-only data blocks (`.rdata`, `.rodata`) for sequences of executable function pointers.
+- **Dual ABI Support:**
+  - **MSVC (Windows):** Decodes `RTTICompleteObjectLocator`, `TypeDescriptor`, `RTTIClassHierarchyDescriptor`, and `RTTIBaseClassArray` using 64-bit relative offsets (RVAs) and self-relative validation.
+  - **Itanium (Linux/macOS):** Resolves `type_info`, `__class_type_info`, `__si_class_type_info`, and `__vmi_class_type_info` with base class displacement flags.
+- **Inheritance Hierarchy Reconstruction:** Builds full inheritance DAGs handling single, multiple, and virtual inheritance.
+- **Constructor & Destructor Detection:** Detects stores of vtable pointers into `[this + 0]` and distinguishes constructors from destructors based on deallocation calls and call sequencing.
+- **High P-Code Field Inference:** Inspects decompiler P-code operations (`PTRSUB`, `LOAD`, `STORE`) on `this` pointers to infer field offsets, sizes, and primitive types.
+- **Non-Destructive:** Preserves existing user-renamed symbols and user-defined struct types.
+- **Single Transaction Safety:** All updates occur inside a single Ghidra transaction for full undo capability.
+- **Export Capabilities:** Exports recovered hierarchies to Graphviz DOT and structured JSON.
 
 ---
 
-## 🖥️ Tech Stack
+## Benchmark Results
 
-<div align="center">
+Evaluated on the Rebirth C++ test corpus comparing stripped binaries against unstripped ground truth:
 
-<img src="https://img.shields.io/badge/Python%203.10+-3776AB?style=for-the-badge&logo=python&logoColor=white"/>
-<img src="https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white"/>
-<img src="https://img.shields.io/badge/Pydantic-E92063?style=for-the-badge&logo=pydantic&logoColor=white"/>
-<img src="https://img.shields.io/badge/python--dotenv-ECD53F?style=for-the-badge&logo=dotenv&logoColor=black"/>
-<img src="https://img.shields.io/badge/Chromium-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white"/>
-<img src="https://img.shields.io/badge/Telegram%20Bot%20API-2AABEE?style=for-the-badge&logo=telegram&logoColor=white"/>
-<img src="https://img.shields.io/badge/WhatsApp%20Alerts-25D366?style=for-the-badge&logo=whatsapp&logoColor=white"/>
-<img src="https://img.shields.io/badge/Windows%2010%2F11-0078D6?style=for-the-badge&logo=windows&logoColor=white"/>
+| Test Binary              | GT Classes | Recovered  | Class Prec. | Class Recall | Hier. Recall | F1-Score |
+|--------------------------|------------|------------|-------------|--------------|--------------|----------|
+| single_inheritance       | 2          | 2          |      100.0% |       100.0% |       100.0% |    1.000 |
+| multiple_inheritance     | 3          | 3          |      100.0% |       100.0% |       100.0% |    1.000 |
+| diamond_inheritance      | 4          | 4          |      100.0% |       100.0% |       100.0% |    1.000 |
 
-</div>
-
-<br/>
-
----
-
-## 🚀 Getting Started
-
-### 1. Prerequisites
-- Python 3.10 or later
-- Windows 10 / 11
-- A working webcam (required for selfie verification step)
-- A BLS Algeria applicant account
-
-### 2. Installation
-
+Run the benchmark locally:
 ```bash
-# Clone or download the project
-cd "BLS-Algeria-AutoBot"
-
-# Create and activate virtual environment
-python -m venv .venv
-.venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Install Playwright browser engine
-playwright install chromium
+python ghidra_scripts/RebirthBenchmark.py
 ```
-
-### 3. Configuration
-
-```bash
-# Copy the environment template
-copy config\.env.example .env
-```
-
-Open `.env` and fill in your details:
-
-```env
-BLS_EMAIL=your_email@example.com
-BLS_PASSWORD=your_password
-
-CENTER=Oran           # Algiers | Oran | Constantine
-CATEGORY=Normal
-VISA_TYPE=Tourist
-
-POLL_INTERVAL_MIN=25
-POLL_INTERVAL_MAX=55
-```
-
-### 4. Run
-
-```bash
-python -m src.main
-```
-
-> The bot will open a visible browser window, authenticate, and begin monitoring. You will be prompted in the terminal at every critical decision point (OTP, selfie review, final booking confirmation).
-
-<br/>
 
 ---
 
-## 🔔 Notification Setup
+## Installation
 
-<details>
-<summary><b>📨 Telegram Alerts — Setup Guide</b></summary>
-<br/>
-
-1. Open Telegram → message **[@BotFather](https://t.me/BotFather)** → `/newbot` → copy the **Bot Token**.
-2. Message your bot once to initialize the chat.
-3. Get your **Chat ID** via [@userinfobot](https://t.me/userinfobot).
-4. Add to your `.env`:
-   ```env
-   TELEGRAM_BOT_TOKEN=your_token_here
-   TELEGRAM_CHAT_ID=your_chat_id_here
+### GUI Installation
+1. Build the extension zip package:
+   ```bash
+   ./gradlew buildExtensionZip
    ```
+2. In Ghidra, select **File -> Install Extensions...**.
+3. Click the **+** (Add) icon and select the generated zip file in `build/dist/rebirth-0.2.0-Ghidra.zip`.
+4. Restart Ghidra.
 
-</details>
-
-<details>
-<summary><b>📱 WhatsApp Alerts — Setup Guide</b></summary>
-<br/>
-
-WhatsApp alerts are delivered via a notification gateway integration.  
-Contact via the links below to receive your API credentials and setup instructions.
-
-</details>
-
-<br/>
+### Headless CLI Installation
+Unpack the distribution zip into `<GHIDRA_INSTALL_DIR>/Ghidra/Extensions/`.
 
 ---
 
-## 🛡️ Safety & Compliance
+## Usage
 
-> [!IMPORTANT]
-> This bot is built on a strict **human-in-the-loop** design. It does **not** bypass, spoof, or manipulate any biometric challenge, identity verification, CAPTCHA, or security gate.
+### Interactive (GUI)
+1. Open a binary in Ghidra's CodeBrowser.
+2. In the menu bar, navigate to **Tools -> Rebirth -> Recover C++ Classes and Structs**.
+3. Inspect recovered classes and struct layouts in the **Data Type Manager** under `/Rebirth`.
 
-| Principle | Implementation |
-|---|---|
-| **No Biometric Spoofing** | Real webcam via browser `getUserMedia` — no virtual cameras or injected media |
-| **User OTP Entry** | OTP is always entered by the human via terminal prompt — never intercepted |
-| **User Approval Gate** | Selfie capture requires explicit user confirmation before submission |
-| **Final Submit Gate** | Booking is never submitted without user typing `CONFIRM` in the terminal |
-| **No Credential Storage** | Credentials live only in a local untracked `.env` file — never in source code |
-| **Rate Limiting** | Jittered polling intervals (25–55s) — no portal flooding |
+### Auto-Analysis
+Rebirth automatically registers as an Analyzer. In the **Analysis -> Auto Analyze...** dialogue, configure options under **Rebirth C++ Class Recovery**:
+- Enable/disable MSVC or Itanium parsers
+- Configure minimum vtable methods threshold
+- Enable/disable field inference via P-code
+- Set paths for DOT and JSON exports
 
-<br/>
-
----
-
-## ⚠️ Disclaimer
-
-This tool automates interactions with the official BLS Spain Algeria visa appointment portal to assist legitimate visa applicants. You are solely responsible for using it in compliance with BLS Spain's Terms of Service and applicable Algerian and Spanish regulations. The developer assumes no liability for accounts suspended, appointments lost, or any consequences arising from misuse.
-
-<br/>
+### Headless Scripting
+Execute via Ghidra's headless analyzer:
+```bash
+analyzeHeadless /path/to/project ProjectName \
+    -import /path/to/stripped_binary \
+    -postScript RebirthQuickStart.java
+```
 
 ---
 
-## 📬 Contact & Support
+## Comparison with Existing Tools
 
-<div align="center">
-
-**Have questions, need a custom setup, or want to report an issue?**
-
-<br/>
-
-<a href="https://wa.me/201200655872" target="_blank">
-  <img src="https://img.shields.io/badge/WhatsApp-Chat%20Now-25D366?style=for-the-badge&logo=whatsapp&logoColor=white&labelColor=075E54"/>
-</a>
-&nbsp;&nbsp;
-<a href="https://t.me/SlotsScraps" target="_blank">
-  <img src="https://img.shields.io/badge/Telegram-@SlotsScraps-2AABEE?style=for-the-badge&logo=telegram&logoColor=white&labelColor=1A1F36"/>
-</a>
-
-<br/><br/>
-
-<sub>Response time: typically within a few hours · Arabic & English supported</sub>
-
-</div>
-
-<br/>
+| Capability / Feature                | Rebirth | ClassInformer | rtti-explorer | Built-in Ghidra RTTI |
+|-------------------------------------|:-------:|:-------------:|:-------------:|:--------------------:|
+| MSVC x86-64 RTTI Parsing            | Yes     | Yes (IDA only)| Yes (Python)  | Partial              |
+| Itanium C++ ABI (GCC / Clang)       | Yes     | No            | Partial       | Basic                |
+| High P-code Field Inference         | Yes     | No            | No            | No                   |
+| Automatic Struct Creation           | Yes     | No            | No            | Manual               |
+| Renames Virtual Methods             | Yes     | Names vtables | No            | No                   |
+| Applies `this` Parameter Types      | Yes     | No            | No            | No                   |
+| Constructor / Destructor Detection  | Yes     | No            | No            | No                   |
+| Hierarchy Graph Export (DOT / JSON) | Yes     | CSV only      | JSON only     | No                   |
+| Fully Non-Destructive to User Types | Yes     | Overwrites    | Read-only     | Varies               |
 
 ---
 
-<div align="center">
+## Supported ABIs
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1a3a6b,50:0F2744,100:0B0E14&height=130&section=footer"/>
+- **MSVC (Visual Studio):** x86 and x86-64 (`_RTTICompleteObjectLocator`, `TypeDescriptor`, `_RTTIClassHierarchyDescriptor`, `_RTTIBaseClassArray`, `_RTTIBaseClassDescriptor`).
+- **Itanium ABI (GCC, Clang):** ELF and Mach-O (`__class_type_info`, `__si_class_type_info`, `__vmi_class_type_info`).
 
-<sub>Built with ⚙️ automation, ☕ patience, and a lot of retries.</sub>
+---
 
-<br/>
+## Limitations
 
-<img src="https://img.shields.io/badge/Made%20for-BLS%20Algeria%20Applicants-6AA9FF?style=flat-square&labelColor=0F2744"/>
+- Binaries compiled with `-fno-rtti` or `/GR-` lack RTTI metadata; for these binaries, vtable detection succeeds but class names must be assigned manually.
+- Field inference relies on observed accesses within compiled methods; unreferenced struct fields are represented as padding bytes.
 
-</div>
+---
+
+## Roadmap
+
+- [x] v0.1: x86-64 MSVC RTTI recovery, struct creation, virtual method renaming.
+- [x] v0.2: Itanium ABI support, multiple/diamond inheritance resolution, P-code field inference.
+- [ ] v0.3: Arm64 ABI support and virtual base table (`vbtable`) offsets.
+- [ ] v0.4: Interactive hierarchy browser dockable panel.
+
+---
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
